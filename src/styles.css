@@ -154,8 +154,8 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.5rem; }
 .option.wrong { background: var(--wrong-bg); border-color: var(--wrong); }
 .option-mark { font-weight: 700; }
 
-.feedback { padding: 1.1rem; background: var(--panel); border-radius: 10px; border-left: 8px solid var(--right); animation: arrive 0.25s ease-out; }
-.feedback.wrong { border-left-color: var(--wrong); }
+.feedback { padding: 1.1rem; background: var(--panel); border-radius: 10px; border: 2px solid var(--right); animation: arrive 0.25s ease-out; }
+.feedback.wrong { border-color: var(--wrong); }
 .feedback h2 { margin-top: 0; font-family: var(--display); }
 .feedback .primary { margin-top: 1rem; }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
