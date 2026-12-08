@@ -12,6 +12,9 @@ interface Props {
   onLeave: () => void
 }
 
+// On a short screen the outcome and the next button appear below the fold.
+const reveal = (node: HTMLElement | null) => node?.scrollIntoView?.({ block: 'nearest' })
+
 export function QuizScreen({ quiz, answered, busy, onAnswer, onNext, onLeave }: Props) {
   const question = quiz.question!
   const outcomes = [...quiz.changes.map((c) => c.wasCorrect), ...(answered ? [answered.result.correct] : [])]
@@ -51,7 +54,7 @@ export function QuizScreen({ quiz, answered, busy, onAnswer, onNext, onLeave }: 
 
       <div aria-live="polite">
         {answered && (
-          <div className={`feedback ${answered.result.correct ? 'right' : 'wrong'}`}>
+          <div className={`feedback ${answered.result.correct ? 'right' : 'wrong'}`} ref={reveal}>
             <h2>{answered.result.correct ? 'Верно' : 'Неверно'}</h2>
             <p>{answered.result.explanation}</p>
             <h3>Что изменилось</h3>

@@ -160,3 +160,13 @@ test('resets adaptation only after confirmation and says it did', async () => {
   await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Адаптация сброшена'))
   expect(calls).toContain('DELETE /api/profile')
 })
+
+test('brings the outcome into view after answering', async () => {
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = scrolled
+  serve()
+  await buildQuiz()
+  await click(/Альфа/)
+  await screen.findByRole('heading', { name: 'Неверно' })
+  expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
+})
