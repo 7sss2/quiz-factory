@@ -26,7 +26,7 @@ const describeTotal = (change: Change) => describeChange(change).replace(/ \(.*\
 export function ResultScreen({ quiz, busy, onAgain, onNew, onDetails }: Props) {
   return (
     <section>
-      <p className="meta">Викторина готова. Верных ответов:</p>
+      <p className="meta">Викторина пройдена. Верных ответов:</p>
       <h1 className="score">{quiz.score} из {quiz.length}</h1>
       <Conveyor length={quiz.length} outcomes={quiz.changes.map((c) => c.wasCorrect)} />
 
