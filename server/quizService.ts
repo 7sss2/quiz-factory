@@ -79,7 +79,9 @@ export function createQuizService({ store, bank, random = Math.random, now = () 
 
     currentQuiz(profileId: string): QuizView | null {
       const quiz = store.getQuiz(profileId)
-      return quiz ? toView(quiz) : null
+      // The question bank may have been edited since the quiz was saved.
+      const broken = quiz?.currentId != null && !byId.has(quiz.currentId)
+      return quiz && !broken ? toView(quiz) : null
     },
 
     answer(profileId: string, quizId: string, questionId: string, optionIndex: number): AnswerResult {
@@ -107,7 +109,14 @@ export function createQuizService({ store, bank, random = Math.random, now = () 
             : withNextQuestion(profileId, scored)
         store.saveQuiz(profileId, next)
 
-        return { correct, correctIndex: question.correctIndex, explanation: question.explanation, change, quiz: toView(next) }
+        return {
+          correct,
+          correctIndex: question.correctIndex,
+          explanation: question.explanation,
+          change,
+          quiz: toView(next),
+          profile: getProfile(profileId),
+        }
       })
     },
   }

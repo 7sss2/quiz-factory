@@ -27,20 +27,29 @@ export function useFactory() {
     inFlight.current = true
     setBusy(true)
     setError(null)
+
+    // The quiz changed elsewhere (another tab): take the server's version.
+    const resync = async (conflict: ApiError) => {
+      const [fresh, { quiz: current }] = await Promise.all([api.profile(), api.current()])
+      setProfile(fresh)
+      setQuiz(current)
+      setAnswered(null)
+      setScreen(current && !current.finished && conflict.code === 'ALREADY_ANSWERED' ? 'quiz' : 'factory')
+      setStatus(conflict.message)
+    }
+    const fail = (cause: unknown, retry: () => Promise<void>) => {
+      const message = cause instanceof ApiError ? cause.message : 'Что-то пошло не так.'
+      setError({ message, retry: () => void run(retry) })
+    }
+
     try {
       await action()
     } catch (cause) {
       if (cause instanceof ApiError && (cause.code === 'QUIZ_NOT_FOUND' || cause.code === 'ALREADY_ANSWERED')) {
-        // The quiz changed elsewhere (another tab): take the server's version.
-        const [fresh, { quiz: current }] = await Promise.all([api.profile(), api.current()])
-        setProfile(fresh)
-        setQuiz(current)
-        setAnswered(null)
-        setScreen(current && !current.finished && cause.code === 'ALREADY_ANSWERED' ? 'quiz' : 'factory')
-        setStatus(cause.message)
+        // Recovery can fail too; its retry must not repeat the original action.
+        await resync(cause).catch((again) => fail(again, () => resync(cause)))
       } else {
-        const message = cause instanceof ApiError ? cause.message : 'Что-то пошло не так.'
-        setError({ message, retry: () => void run(action) })
+        fail(cause, action)
       }
     } finally {
       inFlight.current = false
@@ -81,7 +90,7 @@ export function useFactory() {
       const result = await api.answer(quiz.id, quiz.question.id, choice)
       setAnswered({ choice, result })
       setStatus('')
-      setProfile(await api.profile())
+      setProfile(result.profile)
     })
 
   const next = () => {
@@ -89,6 +98,7 @@ export function useFactory() {
     setQuiz(answered.result.quiz)
     setAnswered(null)
     setStatus('')
+    setError(null)
     if (answered.result.quiz.finished) setScreen('result')
   }
 
@@ -102,6 +112,8 @@ export function useFactory() {
 
   const open = (target: Screen) => {
     setStatus('')
+    // A retry button must not outlive its screen: it would act unseen. Without a profile it is the only way out.
+    if (profile) setError(null)
     setScreen(target)
   }
 

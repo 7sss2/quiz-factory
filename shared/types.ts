@@ -78,4 +78,6 @@ export interface AnswerResult {
   explanation: string
   change: Change
   quiz: QuizView
+  /** Parameters after this answer, so the client needs no second request. */
+  profile: Profile
 }

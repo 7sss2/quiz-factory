@@ -14,7 +14,8 @@ const bank = loadBank('data/questions')
 const answerOf = (id: string) => bank.find((q) => q.id === id)!.correctIndex
 
 function setup() {
-  const service = createQuizService({ store: createStore(':memory:'), bank, random: () => 0, now: () => new Date(0) })
+  const store = createStore(':memory:')
+  const service = createQuizService({ store, bank, random: () => 0, now: () => new Date(0) })
   const app = createApp(service)
   const as = (profile: string) => ({
     get: (url: string) => request(app).get(url).set('X-Profile-Id', profile),
@@ -30,7 +31,7 @@ function setup() {
       .post(`/api/quizzes/${quiz.id}/answers`)
       .send({ questionId: quiz.question!.id, optionIndex: right ? correct : (correct + 1) % 4 })
   }
-  return { app, me, other: as(OTHER), start, answer }
+  return { app, store, me, other: as(OTHER), start, answer }
 }
 
 test('lists topics', async () => {
@@ -61,6 +62,7 @@ test('a wrong answer raises the topic weight and records the change', async () =
   const profile = (await me.get('/api/profile').expect(200)).body
   expect(profile.topics[0]).toMatchObject({ topicId: 'cinema', weight: 1.4, answered: 1 })
   expect(profile.journal).toEqual([result.change])
+  expect(result.profile).toEqual(profile)
 })
 
 test('plays a whole quiz with no repeated questions', async () => {
@@ -165,4 +167,11 @@ test('serves the built client and falls back to index.html', async () => {
   writeFileSync(join(dir, 'index.html'), '<h1>client</h1>')
   const app = createApp(createQuizService({ store: createStore(':memory:'), bank }), { staticDir: dir })
   expect((await request(app).get('/anything').expect(200)).text).toContain('client')
+})
+
+test('drops a saved quiz whose question is no longer in the bank', async () => {
+  const { me, store, start } = setup()
+  await start()
+  store.saveQuiz(P, { ...store.getQuiz(P)!, currentId: 'removed-from-bank' })
+  expect((await me.get('/api/quizzes/current').expect(200)).body).toEqual({ quiz: null })
 })

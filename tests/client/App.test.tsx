@@ -22,6 +22,7 @@ const second: QuizView = {
 const finished: QuizView = { ...second, finished: true, question: null, reason: null, score: 1, changes: [change, change] }
 const result = (next: QuizView): AnswerResult => ({
   correct: false, correctIndex: 1, explanation: 'Потому что бета.', change, quiz: next,
+  profile: { topics: profile.topics.map((t) => (t.topicId === 'cinema' ? { ...t, weight: 1.4 } : t)), journal: [change] },
 })
 
 type Reply = { status?: number; body: unknown } | 'offline'
@@ -169,4 +170,36 @@ test('brings the outcome into view after answering', async () => {
   await click(/Альфа/)
   await screen.findByRole('heading', { name: 'Неверно' })
   expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
+})
+
+const gone = { status: 404, body: { error: { code: 'QUIZ_NOT_FOUND', message: 'Викторина не найдена.' } } }
+
+test('takes the updated parameters from the answer itself', async () => {
+  serve()
+  await buildQuiz()
+  await click(/Альфа/)
+  await screen.findByRole('heading', { name: 'Неверно' })
+  expect(calls.filter((c) => c === 'GET /api/profile')).toHaveLength(1)
+  await click('Адаптация')
+  expect(screen.getByRole('row', { name: /Кино/ }).textContent).toContain('1.4')
+})
+
+test('keeps offering a retry when the server dies while recovering a lost quiz', async () => {
+  serve({ 'POST /api/quizzes/q1/answers': gone, 'GET /api/profile': [{ body: profile }, 'offline', { body: profile }] })
+  await buildQuiz()
+  await click(/Альфа/)
+  expect((await screen.findByRole('alert')).textContent).toContain('Нет связи с сервером.')
+  await click('Повторить')
+  expect(await screen.findByRole('button', { name: 'Собрать викторину' })).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toContain('Викторина не найдена.')
+  expect(calls.filter((c) => c.endsWith('/answers'))).toHaveLength(1)
+})
+
+test('does not carry an old error to another screen', async () => {
+  serve({ 'POST /api/quizzes/q1/answers': 'offline' })
+  await buildQuiz()
+  await click(/Альфа/)
+  await screen.findByRole('alert')
+  await click('Адаптация')
+  expect(screen.queryByRole('alert')).toBeNull()
 })
