@@ -1,0 +1,8 @@
+node_modules
+dist
+coverage
+data/*.db*
+test-results
+playwright-report
+.env*
+.superpowers
