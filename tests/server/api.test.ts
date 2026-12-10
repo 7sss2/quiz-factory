@@ -175,3 +175,21 @@ test('drops a saved quiz whose question is no longer in the bank', async () => {
   store.saveQuiz(P, { ...store.getQuiz(P)!, currentId: 'removed-from-bank' })
   expect((await me.get('/api/quizzes/current').expect(200)).body).toEqual({ quiz: null })
 })
+
+test('does not leak internals for a malformed url outside the api', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dist-'))
+  writeFileSync(join(dir, 'index.html'), '<h1>client</h1>')
+  const app = createApp(createQuizService({ store: createStore(':memory:'), bank }), { staticDir: dir })
+  const response = await request(app).get('/%E0%A4%A').expect(400)
+  expect(response.text).not.toContain('node_modules')
+  expect(response.body.error.code).toBe('BAD_REQUEST')
+})
+
+test('sends security headers', async () => {
+  const { me } = setup()
+  const { headers } = await me.get('/api/topics')
+  expect(headers['x-content-type-options']).toBe('nosniff')
+  expect(headers['content-security-policy']).toContain("default-src 'self'")
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+  expect(headers['referrer-policy']).toBe('no-referrer')
+})

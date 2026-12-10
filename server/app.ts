@@ -8,6 +8,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const TOPIC_IDS: readonly string[] = TOPICS.map((t) => t.id)
 const REQUESTS_PER_MINUTE = 300
 
+// The built client loads only its own files; data: is for the inline favicon and the small fonts Vite inlines.
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+}
+
 const badRequest = (message: string) => new ServiceError(400, 'BAD_REQUEST', message)
 
 function profileId(req: Request): string {
@@ -51,6 +58,10 @@ const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
 export function createApp(service: QuizService, { staticDir }: { staticDir?: string } = {}) {
   const app = express()
   app.disable('x-powered-by')
+  app.use((_req, res, next) => {
+    res.set(SECURITY_HEADERS)
+    next()
+  })
 
   const api = express.Router()
   api.use(rateLimit({ windowMs: 60_000, limit: REQUESTS_PER_MINUTE, standardHeaders: 'draft-8', legacyHeaders: false }))
@@ -89,5 +100,7 @@ export function createApp(service: QuizService, { staticDir }: { staticDir?: str
     app.use(express.static(root))
     app.get('/{*path}', (_req, res) => res.sendFile(join(root, 'index.html')))
   }
+  // Also for static files: the default Express handler would print a stack trace.
+  app.use(handleError)
   return app
 }
